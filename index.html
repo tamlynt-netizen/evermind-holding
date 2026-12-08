@@ -114,6 +114,8 @@
   .thanks { margin: clamp(22px, 3.5vh, 30px) 0 0; padding: 30px 22px; text-align: center; border: 1px solid rgba(31,143,255,.35);
             border-radius: 16px; background: rgba(31,143,255,.07); }
   .thanks p { margin: 0; font-family: var(--display); font-weight: 500; font-size: clamp(20px, 2.4vw, 26px); color: var(--ink); }
+  .thanks .thanks-extra { margin: 10px 0 0; font-family: var(--sans); font-weight: 300; font-style: italic; font-size: clamp(14px, 1.5vw, 17px); letter-spacing: .03em; color: var(--soft); }
+  .thanks .thanks-extra:empty { display: none; }
   [hidden] { display: none !important; }
 
   footer { position: relative; z-index: 1; padding: 24px 24px 34px; text-align: center; font-size: 12px; letter-spacing: .12em; color: var(--faint); }
@@ -174,13 +176,12 @@
           <label class="lbl" for="age">Age<span class="req" aria-hidden="true">*</span></label>
           <select id="age" name="Age" required>
             <option value="" selected disabled>Select</option>
-            <option>Under 25</option>
-            <option>25–34</option>
-            <option>35–44</option>
-            <option>45–54</option>
-            <option>55–64</option>
-            <option>65–74</option>
-            <option>75+</option>
+            <option>Under 30</option>
+            <option>Under 40</option>
+            <option>Under 50</option>
+            <option>Under 60</option>
+            <option>Under 70</option>
+            <option>70+</option>
           </select>
         </div>
         <div class="f">
@@ -217,6 +218,7 @@
 
     <div class="thanks" id="thanks" hidden tabindex="-1" role="status">
       <p>Thank you. We'll be in touch.</p>
+      <p class="thanks-extra" id="thanks-extra"></p>
     </div>
     <p class="privacy">We'll only use your details to contact you about Evermind.</p>
   </section>
@@ -267,7 +269,17 @@
   var btn = form.querySelector('button[type=submit]');
   var loaded = Date.now();
   var MIN_MS = 4000;
+  var extras = {
+    'Another 10 years': 'A good start.',
+    'Another 20 years': 'Ambitious.',
+    'Another 50 years': 'Now we\'re talking.',
+    'Another 100 years': 'We like your thinking.',
+    'Forever': 'Forever it is. So did we.'
+  };
   function done() {
+    var picked = form.querySelector('input[type=radio]:checked');
+    var extra = document.getElementById('thanks-extra');
+    extra.textContent = (picked && extras[picked.value]) || '';
     form.hidden = true;
     var intro = document.querySelector('.intro'); if (intro) intro.hidden = true;
     thanks.hidden = false;
