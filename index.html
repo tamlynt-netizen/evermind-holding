@@ -156,16 +156,16 @@
     <p class="intro">We're keeping it simple for now. No need for all your details.</p>
 
     <!--
-      Applications are relayed by FlowForm (flowform.to) through a confirmed alias endpoint,
-      so the destination address is not in this page. Submitted in place with fetch
-      (Accept: application/json); no redirect, no mail app.
-      Spam protection: off-screen honeypot (_gotcha, dropped server-side if filled) + time-on-page check
+      Applications are relayed by a Google Apps Script web app (Tamlyn's own Google account),
+      which emails them on. Submitted in place with fetch (simple POST, URLSearchParams body);
+      no redirect, no mail app.
+      Spam protection: off-screen honeypot (dropped server-side if filled) + time-on-page check
       (submissions under 4 s after load are silently not sent).
     -->
-    <form id="apply-form" action="https://flowform.to/e/_nnii7XUw-U7J_aB" method="post">
+    <form id="apply-form" action="https://script.google.com/macros/s/AKfycbxShev2YFwMTXhx30olzb1_ZL61htXZ0U57_QbgRV6VaagVzPcW_tFNSx735xFxIQNW/exec" method="post">
       <div class="f">
         <label class="lbl" for="name">Your name or a pseudonym<span class="req" aria-hidden="true">*</span></label>
-        <input id="name" name="Your name or a pseudonym" type="text" autocomplete="name" required>
+        <input id="name" name="name" type="text" autocomplete="name" required>
       </div>
       <div class="f">
         <label class="lbl" for="email">Email address<span class="req" aria-hidden="true">*</span></label>
@@ -174,7 +174,7 @@
       <div class="row">
         <div class="f">
           <label class="lbl" for="age">Age<span class="req" aria-hidden="true">*</span></label>
-          <select id="age" name="Age" required>
+          <select id="age" name="age" required>
             <option value="" selected disabled>Select</option>
             <option>Under 30</option>
             <option>Under 40</option>
@@ -186,7 +186,7 @@
         </div>
         <div class="f">
           <label class="lbl" for="gender">Gender<span class="opt">(optional)</span></label>
-          <select id="gender" name="Gender">
+          <select id="gender" name="gender">
             <option value="" selected>Select</option>
             <option>Female</option>
             <option>Male</option>
@@ -198,11 +198,11 @@
       <fieldset class="f">
         <legend class="lbl">How long would you like to live?<span class="req" aria-hidden="true">*</span></legend>
         <div class="pills">
-          <label class="pill"><input type="radio" name="How long would you like to live?" value="Another 10 years" required><span>Another 10 years</span></label>
-          <label class="pill"><input type="radio" name="How long would you like to live?" value="Another 20 years"><span>Another 20 years</span></label>
-          <label class="pill"><input type="radio" name="How long would you like to live?" value="Another 50 years"><span>Another 50 years</span></label>
-          <label class="pill"><input type="radio" name="How long would you like to live?" value="Another 100 years"><span>Another 100 years</span></label>
-          <label class="pill forever"><input type="radio" name="How long would you like to live?" value="Forever"><span>Forever</span></label>
+          <label class="pill"><input type="radio" name="lifespan" value="Another 10 years" required><span>Another 10 years</span></label>
+          <label class="pill"><input type="radio" name="lifespan" value="Another 20 years"><span>Another 20 years</span></label>
+          <label class="pill"><input type="radio" name="lifespan" value="Another 50 years"><span>Another 50 years</span></label>
+          <label class="pill"><input type="radio" name="lifespan" value="Another 100 years"><span>Another 100 years</span></label>
+          <label class="pill forever"><input type="radio" name="lifespan" value="Forever"><span>Forever</span></label>
         </div>
       </fieldset>
 
@@ -210,8 +210,6 @@
         <label for="website">Leave this empty</label>
         <input id="website" name="_gotcha" type="text" tabindex="-1" autocomplete="off">
       </div>
-      <input type="hidden" name="_subject" value="Evermind: First Thousand application">
-
       <button type="submit">Apply</button>
       <p class="msg" id="form-msg" role="alert"></p>
     </form>
@@ -299,17 +297,28 @@
     // Honeypot filled or submitted implausibly fast: look successful, send nothing.
     if (form.elements._gotcha.value || Date.now() - loaded < MIN_MS) { done(); return; }
     btn.disabled = true; btn.textContent = 'Sending…';
-    var data = new FormData(form);
-    if (!data.get('Gender')) data.delete('Gender');
-    fetch(form.action, { method: 'POST', headers: { Accept: 'application/json' }, body: data })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (res) {
-        if (res.ok && res.j.success !== false) { done(); }
-        else { throw new Error('relay'); }
+    var data = new URLSearchParams(new FormData(form));
+    if (!data.get('gender')) data.delete('gender');
+    function fail() {
+      btn.disabled = false; btn.textContent = 'Apply';
+      msg.textContent = 'Sorry, your application could not be sent. Please try again in a moment.';
+    }
+    // Simple CORS POST (no custom headers). Apps Script redirects to googleusercontent; fetch follows it.
+    fetch(form.action, { method: 'POST', body: data })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = JSON.parse(t); } catch (err) { j = null; }
+          if (j && typeof j.ok !== 'undefined') { if (j.ok) { done(); } else { fail(); } }
+          else if (r.ok) { done(); }  // response unreadable but request succeeded
+          else { fail(); }
+        });
       })
       .catch(function () {
-        btn.disabled = false; btn.textContent = 'Apply';
-        msg.textContent = 'Sorry, your application could not be sent. Please try again in a moment.';
+        // Response could not be read (e.g. CORS on the redirect): resend as an opaque no-cors POST.
+        fetch(form.action, { method: 'POST', mode: 'no-cors', body: data })
+          .then(function () { done(); })
+          .catch(fail);
       });
   });
 })();
